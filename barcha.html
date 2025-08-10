@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Weather Dashboard</title>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- DataTables -->
+  <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
+  <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+
+  <!-- Custom Styling -->
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(120deg, #d0eaff, #f9fcff);
+      margin: 0;
+      padding: 30px;
+      color: #2a2a2a;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 40px;
+      font-size: 2.5rem;
+      color: #003366;
+    }
+
+    .dashboard {
+      max-width: 1200px;
+      margin: auto;
+    }
+
+    .card {
+      background: white;
+      padding: 25px;
+      border-radius: 16px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.1);
+      margin-bottom: 40px;
+    }
+
+    .card h2 {
+      font-size: 1.5rem;
+      margin-bottom: 20px;
+      color: #004080;
+    }
+
+    canvas {
+      max-width: 100%;
+    }
+
+    table.dataTable thead {
+      background-color: #004080;
+      color: white;
+    }
+
+    @media (max-width: 768px) {
+      .card {
+        padding: 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>🌤️ Addis Ababa Weather Dashboard</h1>
+  <div class="dashboard">
+    <div class="card">
+      <h2>7-Day Temperature Forecast</h2>
+      <canvas id="weatherChart" height="100"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Weather Data Table</h2>
+      <table id="weatherTable" class="display" style="width:100%">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Max Temp (°C)</th>
+            <th>Min Temp (°C)</th>
+            <th>Max Wind (km/h)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- JS Logic -->
+  <script>
+    // Corrected API URL with all required parameters
+    const API_URL = 'https://api.open-meteo.com/v1/forecast?latitude=9.03&longitude=38.74&daily=weathercode,temperature_2m_max,temperature_2m_min,windspeed_10m_max&timezone=Africa%2FAddis_Ababa&forecast_days=7';
+
+    // Weather code to icon mapping
+    const weatherIcons = {
+      0: '☀️',  // Clear sky
+      1: '🌤️',  // Mainly clear
+      2: '⛅',  // Partly cloudy
+      3: '☁️',  // Overcast
+      45: '🌫️', // Fog
+      48: '🌫️', // Depositing rime fog
+      51: '🌦️', // Drizzle: Light
+      53: '🌦️', // Drizzle: Moderate
+      55: '🌦️', // Drizzle: Dense
+      56: '🌧️', // Freezing Drizzle: Light
+      57: '🌧️', // Freezing Drizzle: Dense
+      61: '🌧️', // Rain: Slight
+      63: '🌧️', // Rain: Moderate
+      65: '🌧️', // Rain: Heavy
+      66: '🌨️', // Freezing Rain: Light
+      67: '🌨️', // Freezing Rain: Heavy
+      71: '❄️', // Snow fall: Slight
+      73: '❄️', // Snow fall: Moderate
+      75: '❄️', // Snow fall: Heavy
+      77: '🌨️', // Snow grains
+      80: '🌧️', // Rain showers: Slight
+      81: '🌧️', // Rain showers: Moderate
+      82: '🌧️', // Rain showers: Violent
+      85: '🌨️', // Snow showers: Slight
+      86: '🌨️', // Snow showers: Heavy
+      95: '⛈️', // Thunderstorm: Slight or moderate
+      96: '⛈️', // Thunderstorm with slight hail
+      99: '⛈️'  // Thunderstorm with heavy hail
+    };
+
+    async function loadWeatherDashboard() {
+      try {
+        const res = await fetch(API_URL);
+        if (!res.ok) {
+          throw new Error(`API request failed with status ${res.status}`);
+        }
+        const data = await res.json();
+
+        const dates = data.daily.time;
+        const tempMax = data.daily.temperature_2m_max;
+        const tempMin = data.daily.temperature_2m_min;
+        const windMax = data.daily.windspeed_10m_max;
+        const weatherCodes = data.daily.weathercode;
+
+        // Format dates to be more readable (e.g., "Mon 24")
+        const formattedDates = dates.map(date => {
+          const d = new Date(date);
+          return d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
+        });
+
+        // Line Chart
+        const ctx = document.getElementById('weatherChart').getContext('2d');
+        new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: formattedDates,
+            datasets: [
+              {
+                label: 'Max Temp (°C)',
+                data: tempMax,
+                borderColor: 'rgba(255, 99, 132, 1)',
+                backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                tension: 0.3,
+                fill: false
+              },
+              {
+                label: 'Min Temp (°C)',
+                data: tempMin,
+                borderColor: 'rgba(54, 162, 235, 1)',
+                backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                tension: 0.3,
+                fill: false
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            scales: {
+              y: { 
+                beginAtZero: false,
+                title: {
+                  display: true,
+                  text: 'Temperature (°C)'
+                }
+              },
+              x: {
+                title: {
+                  display: true,
+                  text: 'Date'
+                }
+              }
+            },
+            plugins: {
+              tooltip: {
+                callbacks: {
+                  label: function(context) {
+                    const index = context.dataIndex;
+                    const icon = weatherIcons[weatherCodes[index]] || '❓';
+                    return `${icon} ${context.dataset.label}: ${context.raw}°C`;
+                  }
+                }
+              }
+            }
+          }
+        });
+
+        // Table
+        const tbody = document.querySelector("#weatherTable tbody");
+        for (let i = 0; i < dates.length; i++) {
+          const weatherIcon = weatherIcons[weatherCodes[i]] || '❓';
+          const row = `
+            <tr>
+              <td>${formattedDates[i]} ${weatherIcon}</td>
+              <td>${tempMax[i]}°C</td>
+              <td>${tempMin[i]}°C</td>
+              <td>${windMax[i]} km/h</td>
+            </tr>
+          `;
+          tbody.innerHTML += row;
+        }
+
+        $('#weatherTable').DataTable({
+          responsive: true,
+          order: [[0, 'asc']]
+        });
+      } catch (error) {
+        console.error('Error loading weather data:', error);
+        alert('Failed to load weather data. Please try again later.');
+      }
+    }
+
+    // Load dashboard when page loads
+    document.addEventListener('DOMContentLoaded', loadWeatherDashboard);
+  </script>
+</body>
+</html>
